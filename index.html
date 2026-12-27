@@ -299,7 +299,7 @@ function guardar(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); }
 function reset(){ DB = seed(); guardar(); }
 
 /* ---------- datos compartidos (Firestore) ---------- */
-const FS = {proj:'acf-crm-demo-9f2', key:'AIzaSyB1JtdaQqwpKLGPz6EoQLNZiPUSch5oDnQ', path:'acf_demo/estado'};
+const FS = {proj:'acf-crm-demo-9f2', key:'', path:'acf_demo/estado'};
 let compartido = false;
 let subidaPend = null;
 const fsUrl = () => 'https://firestore.googleapis.com/v1/projects/' + FS.proj + '/databases/(default)/documents/' + FS.path + '?key=' + FS.key;
