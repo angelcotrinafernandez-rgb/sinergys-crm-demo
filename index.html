@@ -295,8 +295,42 @@ function desbloqueo(msg){
     '<p class="small muted" style="margin-top:12px">Si no la tienes, pídemela a Mar.</p>' +
     '</div></div>';
 }
-function guardar(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch(e){} }
+function guardar(){ try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch(e){} if (typeof programarSubida === 'function') programarSubida(); }
 function reset(){ DB = seed(); guardar(); }
+
+/* ---------- datos compartidos (Firestore) ---------- */
+const FS = {proj:'acf-crm-demo-9f2', key:'AIzaSyB1JtdaQqwpKLGPz6EoQLNZiPUSch5oDnQ', path:'acf_demo/estado'};
+let compartido = false;
+let subidaPend = null;
+const fsUrl = () => 'https://firestore.googleapis.com/v1/projects/' + FS.proj + '/databases/(default)/documents/' + FS.path + '?key=' + FS.key;
+async function leerCompartido(){
+  try{
+    const r = await fetch(fsUrl());
+    if (r.status === 404) return null;
+    if (!r.ok) return null;
+    const j = await r.json();
+    const s = j && j.fields && j.fields.json && j.fields.json.stringValue;
+    return s ? JSON.parse(s) : null;
+  }catch(e){ return null; }
+}
+async function subirCompartido(){
+  if (!DB) return;
+  try{
+    const r = await fetch(fsUrl(), {method:'PATCH', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({fields:{json:{stringValue: JSON.stringify(DB)}}})});
+    compartido = r.ok;
+  }catch(e){ compartido = false; }
+}
+function programarSubida(){
+  if (subidaPend) clearTimeout(subidaPend);
+  subidaPend = setTimeout(() => { subidaPend = null; subirCompartido(); }, 800);
+}
+async function sincronizar(){
+  const remoto = await leerCompartido();
+  if (remoto && remoto.personas){ DB = remoto; compartido = true; guardar(); }
+  else { DB = DB || seed(); guardar(); await subirCompartido(); }
+}
+
 
 let SES = null;
 try { SES = JSON.parse(sessionStorage.getItem('acfcrm_ses') || 'null'); } catch(e){ SES = null; }
@@ -391,7 +425,7 @@ function shell(contenido){
   const tabs = p.rol === 'tienda' ? TABS.filter(t => ['#/panel','#/clientes','#/oportunidades','#/tarifas','#/contratos','#/comisiones','#/novedades'].includes(t[0])) : TABS;
   return '<div class="topbar"><div class="wrap">' +
       '<div class="brand">ACF MULTIGESTIÓN<small>CRM de la red · demo</small></div>' +
-      '<div class="who">' + esc(p.nombre) + '<br><span style="opacity:.85">' + esc(ROL_TXT[p.rol] || p.rol) + (p.zona ? ' · ' + esc(zonaDe(p)) : '') + '</span></div>' +
+      '<div class="who">' + (compartido ? '<span style="background:#fff3d6;color:#7a5310;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700">COMPARTIDO</span><br>' : '') + esc(p.nombre) + '<br><span style="opacity:.85">' + esc(ROL_TXT[p.rol] || p.rol) + (p.zona ? ' · ' + esc(zonaDe(p)) : '') + '</span></div>' +
     '</div></div>' +
     '<nav class="tabs"><div class="wrap" style="display:flex;gap:6px;overflow:auto;padding:0">' +
       tabs.map(([h,t]) => '<a href="'+h+'" class="'+(on===h?'on':'')+'">'+esc(t)+'</a>').join('') +
@@ -729,6 +763,7 @@ document.addEventListener('click', ev => {
       TARIFAS = cat;
       try { sessionStorage.setItem('acfcrm_clave', clave); } catch(e){}
       cargar(); render();
+      return sincronizar().then(render);
     }).catch(() => { const e = $('#clave-err'); const box = document.querySelector('.card'); if (box) box.insertAdjacentHTML('beforeend', '<p class="err">Clave incorrecta.</p>'); });
     return;
   }
@@ -893,7 +928,7 @@ window.addEventListener('hashchange', render);
   let guardada = null;
   try { guardada = sessionStorage.getItem('acfcrm_clave'); } catch(e){}
   if (guardada){
-    abrirCatalogo(guardada).then(cat => { TARIFAS = cat; cargar(); render(); }).catch(() => { TARIFAS = []; render(); });
+    abrirCatalogo(guardada).then(cat => { TARIFAS = cat; cargar(); render(); return sincronizar().then(render); }).catch(() => { TARIFAS = []; render(); });
   } else { render(); }
 })();
 </script>
