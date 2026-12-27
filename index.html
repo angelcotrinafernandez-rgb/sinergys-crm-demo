@@ -215,7 +215,7 @@ function seed(){
         op.comparativa = {ahorro: Math.round(importerAnual * 0.16), fecha: op.creada, tarifas: 3};
       }
       if (['Oferta enviada','Autorización firmada','Contrato'].includes(estado)){
-        const t = TARIFAS.find(x => x.servicio === serv);
+        const t = TARIFAS.find(x => x.servicio === serv) || {id:'Z-DEMO', comp:'Comercializadora demo', nombre:'Tarifa de ejemplo', precio:0, unidad:''};
         op.oferta = {tarifa: t.id, comp: t.comp, nombre: t.nombre, precio: t.precio, unidad: t.unidad, fecha: op.creada};
       }
       if (['Autorización firmada','Contrato'].includes(estado)){
@@ -252,7 +252,7 @@ function seed(){
       const op = oportunidades.filter(o => suyos.includes(o.cliente)).sort((a,b) => { const ca = clientes.find(c=>c.id===a.cliente), cb = clientes.find(c=>c.id===b.cliente); return ((cb.tienda?1:0)-(ca.tienda?1:0)) || (ESTADOS.indexOf(b.estado) - ESTADOS.indexOf(a.estado)); })[0];
       if (!op) return;
       const cli = clientes.find(c => c.id === op.cliente);
-      const tf = TARIFAS.find(x => x.servicio === op.servicio);
+      const tf = TARIFAS.find(x => x.servicio === op.servicio) || {id:'Z-DEMO', comp:'Comercializadora demo', nombre:'Tarifa de ejemplo', precio:0, unidad:''};
       op.factura = op.factura || {compañia:'Comercializadora de ejemplo', anual:Math.round(op.importe*1.2), fecha:op.creada, fichero:'factura-ejemplo.pdf'};
       op.comparativa = op.comparativa || {ahorro:Math.round(op.importe*0.16), fecha:op.creada, tarifas:3};
       op.oferta = op.oferta || {tarifa:tf.id, comp:tf.comp, nombre:tf.nombre, precio:tf.precio, unidad:tf.unidad, fecha:op.creada};
